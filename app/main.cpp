@@ -12,6 +12,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <algorithm>
 
 namespace {
 
@@ -102,6 +103,24 @@ std::vector<const izs::Method*> selectMethods(const std::string& id)
     return selected;
 }
 
+// Opens a resizable window no larger than the limits below and places windows side by side.
+// With the Qt backend the mouse wheel zooms inside the window.
+void showFitted(const std::string& name, const cv::Mat& img, int& x)
+{
+    constexpr int maxWidth = 900;
+    constexpr int maxHeight = 700;
+    const double fit = std::min({ 1.0, static_cast<double>(maxWidth) / img.cols,
+                                  static_cast<double>(maxHeight) / img.rows });
+    const int w = std::max(1, static_cast<int>(img.cols * fit));
+    const int h = std::max(1, static_cast<int>(img.rows * fit));
+
+    cv::namedWindow(name, cv::WINDOW_NORMAL | cv::WINDOW_KEEPRATIO);
+    cv::imshow(name, img);
+    cv::resizeWindow(name, w, h);
+    cv::moveWindow(name, x, 0);
+    x += std::min(w, 400) + 20;
+}
+
 void runAndShow(const cv::Mat& src, const std::vector<const izs::Method*>& methods, double scale)
 {
     std::vector<std::pair<const izs::Method*, cv::Mat>> results;
@@ -115,9 +134,10 @@ void runAndShow(const cv::Mat& src, const std::vector<const izs::Method*>& metho
         results.emplace_back(m, std::move(dst));
     }
 
-    cv::imshow("Original", src);
+    int x = 0;
+    showFitted("Original", src, x);
     for (const auto& [m, dst] : results)
-        cv::imshow(std::string(m->label), dst);
+        showFitted(std::string(m->label), dst, x);
 
     std::cout << "Press any key in an image window to continue.\n";
     cv::waitKey(0);
